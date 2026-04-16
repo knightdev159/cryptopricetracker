@@ -127,9 +127,47 @@ Tests cover:
 
 5. **User-Agent header**: CoinGecko's free API requires a `User-Agent` header. Added `CryptoPriceTracker/1.0` to avoid 403/429 responses.
 
-6. **Architecture**: Kept the existing single-project structure since the scope is small. Focused on correctness, clean code, and a polished UI instead of over-engineering.
+6. **Architecture**: Kept the existing single-project structure since the scope is small. Applied SOLID principles via interface abstractions (`ICryptoPriceService`, `IPriceValidator`) for testability and extensibility.
 
 7. **Frontend**: Used Tailwind CSS via CDN for styling. All timestamps are converted to the client's local timezone using JavaScript `toLocaleString()`.
+
+---
+
+## 🚀 Improvements Beyond Requirements
+
+The following enhancements were added to demonstrate production-ready thinking:
+
+### Interface Abstractions (SOLID)
+- Extracted `ICryptoPriceService` and `IPriceValidator` interfaces
+- Controller and service depend on abstractions, not concrete types
+- Enables easier unit testing and future implementation swaps
+
+### Polly Retry + Circuit Breaker
+- 3 retries with exponential backoff (2s → 4s → 8s) for transient HTTP errors and 429 rate limits
+- Circuit breaker opens after 5 consecutive failures, 30s recovery window
+- Configured via typed `HttpClient` in `Program.cs`
+
+### Response DTOs
+- Replaced anonymous types with `CryptoLatestPriceDto` and `PricePointDto`
+- Cleaner Swagger documentation and better serialization control
+- Includes last 10 price history entries per asset for sparkline charts
+
+### Sparkline Charts (Chart.js)
+- Each crypto card displays a mini line chart of recent price history
+- Color-coded by trend: green (up), red (down), gray (stable)
+- Smooth curves with gradient fill, hover tooltip shows formatted price
+
+### Auto-Refresh with Countdown
+- Toggle button enables 60-second auto-refresh cycle
+- Visible countdown timer; preference persisted in `localStorage`
+
+### Health Check Endpoint
+- `GET /health` verifies SQLite database connectivity and CoinGecko API reachability
+- Uses ASP.NET Core health checks infrastructure
+
+### GitHub Actions CI
+- `.github/workflows/ci.yml` runs build + test on every push and PR
+- Targets .NET 6 on ubuntu-latest
 
 ---
 
