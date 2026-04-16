@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Polly;
 using Polly.Extensions.Http;
 using CryptoPriceTracker.Api.Data;
+using CryptoPriceTracker.Api.HealthChecks;
 using CryptoPriceTracker.Api.Services;
 using CryptoPriceTracker.Api.Validators;
 
@@ -38,6 +39,15 @@ builder.Services.AddHttpClient<ICryptoPriceService, CryptoPriceService>(client =
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
+// Health checks
+builder.Services.AddHttpClient<CoinGeckoHealthCheck>(client =>
+{
+    client.DefaultRequestHeaders.Add("User-Agent", "CryptoPriceTracker/1.0");
+});
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>(name: "database")
+    .AddCheck<CoinGeckoHealthCheck>("coingecko-api");
+
 var app = builder.Build();
 
 app.UseSwagger();
@@ -53,4 +63,5 @@ app.MapControllerRoute(
 );
 
 app.MapControllers();
+app.MapHealthChecks("/health");
 app.Run();
