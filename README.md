@@ -73,47 +73,101 @@ This page must:
 ## ⚙️ How to Run the Project
 
 1. Make sure you have **.NET 6 SDK** installed.
-2. Navigate to the backend project folder:
+2. Navigate to the API project folder:
    ```bash
-   cd Backend/CryptoPriceTracker.Api
+   cd CryptoPriceTracker.Api
    ```
 3. Restore dependencies:
    ```bash
    dotnet restore
    ```
-4. Generate your own migrations and update the database:
+4. Install the EF Core CLI tool (if not already installed):
+   ```bash
+   dotnet tool install --global dotnet-ef --version 6.0.0
+   ```
+5. Generate migrations and update the database:
    ```bash
    dotnet ef migrations add InitialCreate
    dotnet ef database update
    ```
-5. Run the project:
+6. Run the project:
    ```bash
    dotnet run
    ```
-6. Navigate to `http://localhost:5000` to test the Razor page.
+7. Navigate to `http://localhost:5000` to test the Razor page.
+8. Swagger UI is available at `http://localhost:5000/swagger`.
 
 ---
 
 ## 🧪 Testing
 
-You may add unit tests to demonstrate how you validate business logic (e.g., in the `PriceValidator` class).
+Unit tests are in the `CryptoPriceTracker.Tests` project (xUnit + Moq + EF InMemory).
+
+To run all 14 tests:
+```bash
+cd CryptoPriceTracker.Tests
+dotnet test --verbosity normal
+```
+
+Tests cover:
+- **PriceValidator** (8 tests): zero/negative/valid prices, duplicate detection, edge cases
+- **CryptoPriceService** (6 tests): successful fetch & save, icon URL updates, API error handling, empty responses, duplicate skipping, currency validation
 
 ---
 
 ## 💬 Assumptions and Decisions
 
-✏️ If you made any assumptions due to missing or unclear requirements, please **leave a brief comment** in the code explaining what you assumed and why.
+1. **CoinGecko API endpoint**: Used `/coins/markets` instead of `/simple/price` because it returns price, icon, name, and symbol in a single call — more efficient and provides all required data.
+
+2. **Duplicate prevention**: A price entry is considered a duplicate if the same asset has an entry on the same calendar date with the same price. Different prices on the same day are allowed (price can change intraday). This logic lives in `PriceValidator.ShouldSavePrice()`.
+
+3. **Additional coins**: Added Solana, Cardano, XRP, Dogecoin, and Polkadot to the seed data alongside Bitcoin and Ethereum. All IDs are verified against CoinGecko's API.
+
+4. **Trend calculation**: Trend is computed by comparing the two most recent price history entries. If only one entry exists, trend defaults to "stable".
+
+5. **User-Agent header**: CoinGecko's free API requires a `User-Agent` header. Added `CryptoPriceTracker/1.0` to avoid 403/429 responses.
+
+6. **Architecture**: Kept the existing single-project structure since the scope is small. Applied SOLID principles via interface abstractions (`ICryptoPriceService`, `IPriceValidator`) for testability and extensibility.
+
+7. **Frontend**: Used Tailwind CSS via CDN for styling. All timestamps are converted to the client's local timezone using JavaScript `toLocaleString()`.
 
 ---
 
-## 🧠 Optional Architecture Upgrade
+## 🚀 Improvements Beyond Requirements
 
-💡 You may reorganize the project structure or apply your preferred architecture (e.g., Clean Architecture, layered services, etc.)  
-as long as:
+The following enhancements were added to demonstrate production-ready thinking:
 
-- The functionality remains the same  
-- The Razor page and API endpoints still work as requested  
-- You document your reasoning in code comments or a note in the README
+### Interface Abstractions (SOLID)
+- Extracted `ICryptoPriceService` and `IPriceValidator` interfaces
+- Controller and service depend on abstractions, not concrete types
+- Enables easier unit testing and future implementation swaps
+
+### Polly Retry + Circuit Breaker
+- 3 retries with exponential backoff (2s → 4s → 8s) for transient HTTP errors and 429 rate limits
+- Circuit breaker opens after 5 consecutive failures, 30s recovery window
+- Configured via typed `HttpClient` in `Program.cs`
+
+### Response DTOs
+- Replaced anonymous types with `CryptoLatestPriceDto` and `PricePointDto`
+- Cleaner Swagger documentation and better serialization control
+- Includes last 10 price history entries per asset for sparkline charts
+
+### Sparkline Charts (Chart.js)
+- Each crypto card displays a mini line chart of recent price history
+- Color-coded by trend: green (up), red (down), gray (stable)
+- Smooth curves with gradient fill, hover tooltip shows formatted price
+
+### Auto-Refresh with Countdown
+- Toggle button enables 60-second auto-refresh cycle
+- Visible countdown timer; preference persisted in `localStorage`
+
+### Health Check Endpoint
+- `GET /health` verifies SQLite database connectivity and CoinGecko API reachability
+- Uses ASP.NET Core health checks infrastructure
+
+### GitHub Actions CI
+- `.github/workflows/ci.yml` runs build + test on every push and PR
+- Targets .NET 6 on ubuntu-latest
 
 ---
 
@@ -130,23 +184,23 @@ as long as:
 
 Before submitting your solution, please ensure the following items are completed:
 
-- [ ] `CryptoPriceService.cs` fetches, saves, and avoids duplicates correctly
-- [ ] `namespace` declarations are consistent and correct across all files
-- [ ] `POST /api/crypto/update-prices` endpoint is functional
-- [ ] `GET /api/crypto/latest-prices` endpoint returns most recent prices
-- [ ] `IconUrl` property added to `CryptoAsset` model and stored in DB
-- [ ] Razor page (`Index.cshtml`) includes:
-  - [ ] Name
-  - [ ] Symbol
-  - [ ] Current Price and currency
-  - [ ] Icon
-  - [ ] Last Updated (adjusted to client timezone)
-  - [ ] Trend (up/down indicator and optional percentage change)
-- [ ] Button updates data and refreshes the view
-- [ ] Clear UI feedback after update attempts (success/failure)
-- [ ] Validation/error handling is implemented where needed
-- [ ] At least one unit test demonstrates validation or service logic
-- [ ] Comments provided for any assumptions or technical decisions
+- [x] `CryptoPriceService.cs` fetches, saves, and avoids duplicates correctly
+- [x] `namespace` declarations are consistent and correct across all files
+- [x] `POST /api/crypto/update-prices` endpoint is functional
+- [x] `GET /api/crypto/latest-prices` endpoint returns most recent prices
+- [x] `IconUrl` property added to `CryptoAsset` model and stored in DB
+- [x] Razor page (`Index.cshtml`) includes:
+  - [x] Name
+  - [x] Symbol
+  - [x] Current Price and currency
+  - [x] Icon
+  - [x] Last Updated (adjusted to client timezone)
+  - [x] Trend (up/down indicator and optional percentage change)
+- [x] Button updates data and refreshes the view
+- [x] Clear UI feedback after update attempts (success/failure)
+- [x] Validation/error handling is implemented where needed
+- [x] At least one unit test demonstrates validation or service logic
+- [x] Comments provided for any assumptions or technical decisions
 
 ---
 

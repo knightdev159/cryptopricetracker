@@ -2,17 +2,380 @@
     ViewData["Title"] = "Crypto Price Tracker";
 }
 
-<h1>Crypto Price Tracker</h1>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out',
+                        'slide-up': 'slideUp 0.4s ease-out',
+                        'pulse-slow': 'pulse 3s infinite',
+                    },
+                    keyframes: {
+                        fadeIn: { '0%': { opacity: '0' }, '100%': { opacity: '1' } },
+                        slideUp: { '0%': { opacity: '0', transform: 'translateY(20px)' }, '100%': { opacity: '1', transform: 'translateY(0)' } },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .card-hover { transition: transform 0.2s ease, box-shadow 0.2s ease; }
+        .card-hover:hover { transform: translateY(-4px); box-shadow: 0 12px 24px rgba(0,0,0,0.15); }
+        .spinner { border: 3px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; width: 20px; height: 20px; animation: spin 0.6s linear infinite; display: inline-block; vertical-align: middle; }
+        @@keyframes spin { to { transform: rotate(360deg); } }
+    </style>
+</head>
+<body class="bg-gray-950 text-white min-h-screen">
 
-<button id="updateBtn">Update Prices</button>
-<div id="statusMessage"></div>
+    <!-- Header -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
+            <div>
+                <h1 class="text-3xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent">
+                    Crypto Price Tracker
+                </h1>
+                <p class="text-gray-400 mt-1 text-sm">Real-time cryptocurrency prices from CoinGecko</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button id="updateBtn"
+                        class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-2.5 px-6 rounded-lg shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-offset-2 focus:ring-offset-gray-950 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="btnText">Update Prices</span>
+                    <span id="btnSpinner" class="hidden"><span class="spinner"></span> Updating...</span>
+                </button>
+                <button id="autoRefreshBtn"
+                        class="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium py-2.5 px-4 rounded-lg border border-gray-700 transition-all duration-200">
+                    <span id="autoRefreshIcon">&#9654;</span>
+                    <span id="autoRefreshLabel">Auto</span>
+                    <span id="autoRefreshCountdown" class="hidden text-xs text-purple-400 font-mono"></span>
+                </button>
+            </div>
+        </div>
 
-<script>
-    document.getElementById("updateBtn").addEventListener("click", async () => {
-        const response = await fetch("/api/crypto/update-prices", {
-            method: "POST"
+        <!-- Toast notification -->
+        <div id="toast" class="hidden fixed top-6 right-6 z-50 px-5 py-3 rounded-lg shadow-xl text-sm font-medium transition-all duration-300 transform translate-x-full opacity-0">
+        </div>
+
+        <!-- Loading skeleton -->
+        <div id="skeleton" class="hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            @for (int i = 0; i < 7; i++)
+            {
+                <div class="bg-gray-900 border border-gray-800 rounded-xl p-5 animate-pulse">
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-10 h-10 bg-gray-700 rounded-full"></div>
+                        <div>
+                            <div class="h-4 w-20 bg-gray-700 rounded mb-2"></div>
+                            <div class="h-3 w-12 bg-gray-700 rounded"></div>
+                        </div>
+                    </div>
+                    <div class="h-6 w-28 bg-gray-700 rounded mb-3"></div>
+                    <div class="h-3 w-32 bg-gray-700 rounded"></div>
+                </div>
+            }
+        </div>
+
+        <!-- Empty state -->
+        <div id="emptyState" class="hidden text-center py-20">
+            <div class="text-6xl mb-4">�</div>
+            <h2 class="text-xl font-semibold text-gray-300 mb-2">No price data yet</h2>
+            <p class="text-gray-500 mb-6">Click "Update Prices" to fetch the latest cryptocurrency data.</p>
+        </div>
+
+        <!-- Crypto cards grid -->
+        <div id="cryptoGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+        </div>
+
+        <!-- Last refresh info -->
+        <div id="refreshInfo" class="hidden text-center mt-8 text-xs text-gray-600">
+            Last refreshed: <span id="refreshTime"></span>
+        </div>
+    </div>
+
+    <script>
+        const updateBtn = document.getElementById('updateBtn');
+        const btnText = document.getElementById('btnText');
+        const btnSpinner = document.getElementById('btnSpinner');
+        const cryptoGrid = document.getElementById('cryptoGrid');
+        const skeleton = document.getElementById('skeleton');
+        const emptyState = document.getElementById('emptyState');
+        const toast = document.getElementById('toast');
+        const refreshInfo = document.getElementById('refreshInfo');
+        const refreshTime = document.getElementById('refreshTime');
+
+        // Format price with proper currency formatting
+        function formatPrice(price, currency) {
+            return new Intl.NumberFormat('en-US', {
+                style: 'currency',
+                currency: currency.toUpperCase(),
+                minimumFractionDigits: 2,
+                maximumFractionDigits: price < 1 ? 6 : 2
+            }).format(price);
+        }
+
+        // Convert UTC date to client local timezone
+        function formatLocalDate(utcDateStr) {
+            if (!utcDateStr) return 'N/A';
+            const date = new Date(utcDateStr + (utcDateStr.endsWith('Z') ? '' : 'Z'));
+            return date.toLocaleString(undefined, {
+                year: 'numeric', month: 'short', day: 'numeric',
+                hour: '2-digit', minute: '2-digit', second: '2-digit',
+                timeZoneName: 'short'
+            });
+        }
+
+        // Get trend indicator
+        function getTrendInfo(trend, percentChange) {
+            const absChange = Math.abs(percentChange);
+            switch (trend) {
+                case 'up':
+                    return {
+                        icon: '▲',
+                        text: `+${absChange}%`,
+                        colorClass: 'text-emerald-400',
+                        bgClass: 'bg-emerald-400/10',
+                        borderClass: 'border-emerald-400/20'
+                    };
+                case 'down':
+                    return {
+                        icon: '▼',
+                        text: `-${absChange}%`,
+                        colorClass: 'text-red-400',
+                        bgClass: 'bg-red-400/10',
+                        borderClass: 'border-red-400/20'
+                    };
+                default:
+                    return {
+                        icon: '—',
+                        text: '0%',
+                        colorClass: 'text-gray-400',
+                        bgClass: 'bg-gray-400/10',
+                        borderClass: 'border-gray-400/20'
+                    };
+            }
+        }
+
+        // Show toast notification
+        function showToast(message, isSuccess) {
+            toast.className = `fixed top-6 right-6 z-50 px-5 py-3 rounded-lg shadow-xl text-sm font-medium transition-all duration-300 transform ${isSuccess ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white'}`;
+            toast.textContent = message;
+            // Trigger animation
+            requestAnimationFrame(() => {
+                toast.style.transform = 'translateX(0)';
+                toast.style.opacity = '1';
+            });
+            setTimeout(() => {
+                toast.style.transform = 'translateX(100%)';
+                toast.style.opacity = '0';
+                setTimeout(() => toast.classList.add('hidden'), 300);
+            }, 3500);
+        }
+
+        // Render crypto cards
+        function renderCards(data) {
+            if (!data || data.length === 0) {
+                cryptoGrid.classList.add('hidden');
+                emptyState.classList.remove('hidden');
+                refreshInfo.classList.add('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            cryptoGrid.classList.remove('hidden');
+            cryptoGrid.innerHTML = '';
+
+            data.forEach((coin, index) => {
+                const trendInfo = getTrendInfo(coin.trend, coin.percentChange);
+                const card = document.createElement('div');
+                card.className = `card-hover bg-gray-900 border border-gray-800 rounded-xl p-5 animate-slide-up`;
+                card.style.animationDelay = `${index * 60}ms`;
+                card.style.animationFillMode = 'backwards';
+
+                card.innerHTML = `
+                    <div class="flex items-center justify-between mb-4">
+                        <div class="flex items-center gap-3">
+                            <img src="${coin.iconUrl || ''}"
+                                 alt="${coin.name}"
+                                 class="w-10 h-10 rounded-full bg-gray-800"
+                                 onerror="this.style.display='none'" />
+                            <div>
+                                <h3 class="font-semibold text-white text-sm">${coin.name}</h3>
+                                <span class="text-xs text-gray-500 uppercase">${coin.symbol}</span>
+                            </div>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium ${trendInfo.colorClass} ${trendInfo.bgClass} border ${trendInfo.borderClass}">
+                            ${trendInfo.icon} ${trendInfo.text}
+                        </span>
+                    </div>
+                    <div class="mb-3">
+                        <div class="text-2xl font-bold text-white">${formatPrice(coin.currentPrice, coin.currency)}</div>
+                        <span class="text-xs text-gray-500 uppercase">${coin.currency}</span>
+                    </div>
+                    ${coin.previousPrice != null ? `<div class="text-xs text-gray-500 mb-2">Previous: ${formatPrice(coin.previousPrice, coin.currency)}</div>` : ''}
+                    <div class="my-3" style="height:60px;">
+                        <canvas id="chart-${coin.id}"></canvas>
+                    </div>
+                    <div class="text-xs text-gray-600 pt-3 border-t border-gray-800">
+                        Updated: ${formatLocalDate(coin.lastUpdated)}
+                    </div>
+                `;
+                cryptoGrid.appendChild(card);
+
+                // Render sparkline chart if price history is available
+                if (coin.priceHistory && coin.priceHistory.length > 1) {
+                    const ctx = document.getElementById(`chart-${coin.id}`);
+                    const gradient = ctx.getContext('2d');
+                    const lineColor = coin.trend === 'up' ? '#34d399' : coin.trend === 'down' ? '#f87171' : '#9ca3af';
+                    const fillColor = coin.trend === 'up' ? 'rgba(52,211,153,0.1)' : coin.trend === 'down' ? 'rgba(248,113,113,0.1)' : 'rgba(156,163,175,0.1)';
+
+                    new Chart(ctx, {
+                        type: 'line',
+                        data: {
+                            labels: coin.priceHistory.map(p => ''),
+                            datasets: [{
+                                data: coin.priceHistory.map(p => p.price),
+                                borderColor: lineColor,
+                                backgroundColor: fillColor,
+                                borderWidth: 2,
+                                fill: true,
+                                tension: 0.4,
+                                pointRadius: 0,
+                                pointHitRadius: 8
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            plugins: { legend: { display: false }, tooltip: {
+                                callbacks: { label: (ctx) => formatPrice(ctx.parsed.y, coin.currency) }
+                            }},
+                            scales: {
+                                x: { display: false },
+                                y: { display: false }
+                            },
+                            interaction: { intersect: false, mode: 'index' }
+                        }
+                    });
+                }
+            });
+
+            refreshInfo.classList.remove('hidden');
+            refreshTime.textContent = new Date().toLocaleTimeString();
+        }
+
+        // Fetch and display latest prices
+        async function loadPrices() {
+            try {
+                const res = await fetch('/api/crypto/latest-prices');
+                if (res.ok) {
+                    const data = await res.json();
+                    renderCards(data);
+                }
+            } catch (err) {
+                console.error('Failed to load prices:', err);
+            }
+        }
+
+        // Update prices button handler
+        updateBtn.addEventListener('click', async () => {
+            updateBtn.disabled = true;
+            btnText.classList.add('hidden');
+            btnSpinner.classList.remove('hidden');
+            skeleton.classList.remove('hidden');
+            cryptoGrid.classList.add('hidden');
+
+            try {
+                const res = await fetch('/api/crypto/update-prices', { method: 'POST' });
+                const data = await res.json();
+
+                if (res.ok) {
+                    showToast(data.message || 'Prices updated!', true);
+                } else {
+                    showToast(data.message || 'Failed to update prices.', false);
+                }
+            } catch (err) {
+                showToast('Network error. Please try again.', false);
+            }
+
+            skeleton.classList.add('hidden');
+            await loadPrices();
+
+            updateBtn.disabled = false;
+            btnText.classList.remove('hidden');
+            btnSpinner.classList.add('hidden');
         });
-        const message = response.ok ? "✅ Prices updated!" : "❌ Failed to update.";
-        document.getElementById("statusMessage").innerText = message;
-    });
-</script>
+
+        // --- Auto-refresh with countdown ---
+        const autoRefreshBtn = document.getElementById('autoRefreshBtn');
+        const autoRefreshIcon = document.getElementById('autoRefreshIcon');
+        const autoRefreshLabel = document.getElementById('autoRefreshLabel');
+        const autoRefreshCountdown = document.getElementById('autoRefreshCountdown');
+        const AUTO_REFRESH_SECONDS = 60;
+        let autoRefreshEnabled = localStorage.getItem('autoRefresh') === 'true';
+        let autoRefreshTimer = null;
+        let countdownTimer = null;
+        let countdown = AUTO_REFRESH_SECONDS;
+
+        function startAutoRefresh() {
+            autoRefreshEnabled = true;
+            localStorage.setItem('autoRefresh', 'true');
+            autoRefreshIcon.innerHTML = '&#9724;';
+            autoRefreshLabel.textContent = 'Stop';
+            autoRefreshBtn.classList.add('border-purple-500', 'text-purple-300');
+            autoRefreshCountdown.classList.remove('hidden');
+            countdown = AUTO_REFRESH_SECONDS;
+            autoRefreshCountdown.textContent = `${countdown}s`;
+
+            countdownTimer = setInterval(() => {
+                countdown--;
+                autoRefreshCountdown.textContent = `${countdown}s`;
+                if (countdown <= 0) {
+                    clearInterval(countdownTimer);
+                }
+            }, 1000);
+
+            autoRefreshTimer = setInterval(async () => {
+                countdown = AUTO_REFRESH_SECONDS;
+                clearInterval(countdownTimer);
+                countdownTimer = setInterval(() => {
+                    countdown--;
+                    autoRefreshCountdown.textContent = `${countdown}s`;
+                    if (countdown <= 0) clearInterval(countdownTimer);
+                }, 1000);
+                await loadPrices();
+            }, AUTO_REFRESH_SECONDS * 1000);
+        }
+
+        function stopAutoRefresh() {
+            autoRefreshEnabled = false;
+            localStorage.setItem('autoRefresh', 'false');
+            autoRefreshIcon.innerHTML = '&#9654;';
+            autoRefreshLabel.textContent = 'Auto';
+            autoRefreshBtn.classList.remove('border-purple-500', 'text-purple-300');
+            autoRefreshCountdown.classList.add('hidden');
+            clearInterval(autoRefreshTimer);
+            clearInterval(countdownTimer);
+            autoRefreshTimer = null;
+            countdownTimer = null;
+        }
+
+        autoRefreshBtn.addEventListener('click', () => {
+            if (autoRefreshEnabled) stopAutoRefresh();
+            else startAutoRefresh();
+        });
+
+        // Load prices on page load
+        loadPrices();
+
+        // Resume auto-refresh if it was enabled in a previous session
+        if (autoRefreshEnabled) startAutoRefresh();
+    </script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoPriceTracker.Api", "CryptoPriceTracker.Api\CryptoPriceTracker.Api.csproj", "{51D6B5A0-711C-4FE1-9A9A-7CE5B5FD101B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CryptoPriceTracker.Tests", "CryptoPriceTracker.Tests\CryptoPriceTracker.Tests.csproj", "{79A235AB-F07F-4D9F-8315-6DF1AE25A5ED}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{51D6B5A0-711C-4FE1-9A9A-7CE5B5FD101B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{51D6B5A0-711C-4FE1-9A9A-7CE5B5FD101B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{51D6B5A0-711C-4FE1-9A9A-7CE5B5FD101B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{51D6B5A0-711C-4FE1-9A9A-7CE5B5FD101B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{79A235AB-F07F-4D9F-8315-6DF1AE25A5ED}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{79A235AB-F07F-4D9F-8315-6DF1AE25A5ED}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{79A235AB-F07F-4D9F-8315-6DF1AE25A5ED}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{79A235AB-F07F-4D9F-8315-6DF1AE25A5ED}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal

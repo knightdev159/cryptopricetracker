@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using CryptoPriceTracker.Api.Services;
 using CryptoPriceTracker.Api.Data;
+using CryptoPriceTracker.Api.Models;
 
 namespace CryptoPriceTracker.Api.Controllers
 {
@@ -8,50 +10,108 @@ namespace CryptoPriceTracker.Api.Controllers
     [Route("api/crypto")]
     public class CryptoController : ControllerBase
     {
-        private readonly CryptoPriceService _service;
+        private readonly ICryptoPriceService _service;
+        private readonly ApplicationDbContext _db;
+        private readonly ILogger<CryptoController> _logger;
 
-        // Constructor with dependency injection of the service
-        public CryptoController(CryptoPriceService service)
+        public CryptoController(
+            ICryptoPriceService service,
+            ApplicationDbContext db,
+            ILogger<CryptoController> logger)
         {
             _service = service;
+            _db = db;
+            _logger = logger;
         }
 
         /// <summary>
-        /// TODO: Implement logic to call the UpdatePricesAsync method from the service
-        /// This endpoint should trigger a price update by fetching prices from the CoinGecko API
-        /// and saving them in the database through the service logic.
+        /// Triggers a price update by fetching latest data from CoinGecko
+        /// and saving it to the database.
         /// </summary>
-        /// <returns>200 OK with a confirmation message once done</returns>
         [HttpPost("update-prices")]
         public async Task<IActionResult> UpdatePrices()
         {
-            // Uncomment and call the service here
-            // await _service.UpdatePricesAsync();
-
-            return Ok("Prices updated."); // Optional: Replace with a real result message
+            try
+            {
+                await _service.UpdatePricesAsync();
+                return Ok(new { success = true, message = "Prices updated successfully." });
+            }
+            catch (HttpRequestException ex)
+            {
+                _logger.LogError(ex, "Failed to fetch prices from CoinGecko.");
+                return StatusCode(502, new { success = false, message = "Failed to fetch prices from CoinGecko API." });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Unexpected error during price update.");
+                return StatusCode(500, new { success = false, message = "An unexpected error occurred." });
+            }
         }
 
         /// <summary>
-        /// TODO: Implement an endpoint to return the latest prices per crypto asset.
-        /// This will allow the frontend to display the most recent data saved in the database.
+        /// Returns the most recent price per crypto asset, including previous price
+        /// and percentage change for trend visualization.
         /// </summary>
-        /// <returns>A list of assets and their latest recorded price</returns>
-        // [HttpGet("latest-prices")]
-        // public async Task<IActionResult> GetLatestPrices([FromServices] ApplicationDbContext db)
-        // {
-        //     // Sample logic (you can customize this query as needed):
-        //     var latest = await db.CryptoAssets
-        //         .Select(asset => new {
-        //             asset.Name,
-        //             asset.Symbol,
-        //             asset.ExternalId,
-        //             Price = asset.PriceHistory
-        //                 .OrderByDescending(p => p.Date)
-        //                 .FirstOrDefault().Price
-        //         })
-        //         .ToListAsync();
+        [HttpGet("latest-prices")]
+        public async Task<IActionResult> GetLatestPrices()
+        {
+            try
+            {
+                var assets = await _db.CryptoAssets
+                    .Include(a => a.PriceHistory)
+                    .ToListAsync();
 
-        //     return Ok(latest);
-        // }
+                // Assumption: We compute trend by comparing the two most recent price entries.
+                // If only one entry exists, trend is "stable" (no change).
+                // PriceHistory is included for sparkline chart rendering on the frontend.
+                var result = assets.Select(asset =>
+                {
+                    var orderedHistory = asset.PriceHistory
+                        .OrderByDescending(p => p.Date)
+                        .ToList();
+
+                    var latest = orderedHistory.FirstOrDefault();
+                    var previous = orderedHistory.Skip(1).FirstOrDefault();
+
+                    decimal percentChange = 0;
+                    string trend = "stable";
+
+                    if (latest != null && previous != null && previous.Price != 0)
+                    {
+                        percentChange = Math.Round(((latest.Price - previous.Price) / previous.Price) * 100, 2);
+                        trend = percentChange > 0 ? "up" : percentChange < 0 ? "down" : "stable";
+                    }
+
+                    return new CryptoLatestPriceDto
+                    {
+                        Id = asset.Id,
+                        Name = asset.Name,
+                        Symbol = asset.Symbol,
+                        ExternalId = asset.ExternalId,
+                        IconUrl = asset.IconUrl,
+                        CurrentPrice = latest?.Price ?? 0,
+                        Currency = latest?.Currency ?? "usd",
+                        LastUpdated = latest?.Date,
+                        PreviousPrice = previous?.Price,
+                        PercentChange = percentChange,
+                        Trend = trend,
+                        PriceHistory = orderedHistory
+                            .Take(10)
+                            .OrderBy(p => p.Date)
+                            .Select(p => new PricePointDto { Date = p.Date, Price = p.Price })
+                            .ToList()
+                    };
+                })
+                .OrderByDescending(a => a.CurrentPrice)
+                .ToList();
+
+                return Ok(result);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to retrieve latest prices.");
+                return StatusCode(500, new { success = false, message = "Failed to retrieve prices." });
+            }
+        }
     }
 }

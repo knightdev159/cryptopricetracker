@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.vs/
+
+# SQLite database (generated at runtime)
+*.db
+*.db-shm
+*.db-wal
+
+# EF Core Migrations (per README: do not include in submission)
+**/Migrations/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test results
+TestResults/
