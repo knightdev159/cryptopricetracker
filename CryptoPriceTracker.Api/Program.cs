@@ -1,9 +1,15 @@
+using Microsoft.EntityFrameworkCore;
+using CryptoPriceTracker.Api.Data;
+using CryptoPriceTracker.Api.Services;
+using CryptoPriceTracker.Api.Validators;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews().AddNewtonsoftJson();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite("Data Source=crypto.db"));
 builder.Services.AddScoped<CryptoPriceService>();
+builder.Services.AddScoped<PriceValidator>();
 builder.Services.AddHttpClient();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
