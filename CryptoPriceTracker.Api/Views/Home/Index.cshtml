@@ -45,11 +45,19 @@
                 </h1>
                 <p class="text-gray-400 mt-1 text-sm">Real-time cryptocurrency prices from CoinGecko</p>
             </div>
-            <button id="updateBtn"
-                    class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-2.5 px-6 rounded-lg shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-offset-2 focus:ring-offset-gray-950 disabled:opacity-50 disabled:cursor-not-allowed">
-                <span id="btnText">Update Prices</span>
-                <span id="btnSpinner" class="hidden"><span class="spinner"></span> Updating...</span>
-            </button>
+            <div class="flex items-center gap-3">
+                <button id="updateBtn"
+                        class="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-500 hover:to-purple-500 text-white font-semibold py-2.5 px-6 rounded-lg shadow-lg transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-400 focus:ring-offset-2 focus:ring-offset-gray-950 disabled:opacity-50 disabled:cursor-not-allowed">
+                    <span id="btnText">Update Prices</span>
+                    <span id="btnSpinner" class="hidden"><span class="spinner"></span> Updating...</span>
+                </button>
+                <button id="autoRefreshBtn"
+                        class="flex items-center gap-2 bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm font-medium py-2.5 px-4 rounded-lg border border-gray-700 transition-all duration-200">
+                    <span id="autoRefreshIcon">&#9654;</span>
+                    <span id="autoRefreshLabel">Auto</span>
+                    <span id="autoRefreshCountdown" class="hidden text-xs text-purple-400 font-mono"></span>
+                </button>
+            </div>
         </div>
 
         <!-- Toast notification -->
@@ -304,8 +312,70 @@
             btnSpinner.classList.add('hidden');
         });
 
+        // --- Auto-refresh with countdown ---
+        const autoRefreshBtn = document.getElementById('autoRefreshBtn');
+        const autoRefreshIcon = document.getElementById('autoRefreshIcon');
+        const autoRefreshLabel = document.getElementById('autoRefreshLabel');
+        const autoRefreshCountdown = document.getElementById('autoRefreshCountdown');
+        const AUTO_REFRESH_SECONDS = 60;
+        let autoRefreshEnabled = localStorage.getItem('autoRefresh') === 'true';
+        let autoRefreshTimer = null;
+        let countdownTimer = null;
+        let countdown = AUTO_REFRESH_SECONDS;
+
+        function startAutoRefresh() {
+            autoRefreshEnabled = true;
+            localStorage.setItem('autoRefresh', 'true');
+            autoRefreshIcon.innerHTML = '&#9724;';
+            autoRefreshLabel.textContent = 'Stop';
+            autoRefreshBtn.classList.add('border-purple-500', 'text-purple-300');
+            autoRefreshCountdown.classList.remove('hidden');
+            countdown = AUTO_REFRESH_SECONDS;
+            autoRefreshCountdown.textContent = `${countdown}s`;
+
+            countdownTimer = setInterval(() => {
+                countdown--;
+                autoRefreshCountdown.textContent = `${countdown}s`;
+                if (countdown <= 0) {
+                    clearInterval(countdownTimer);
+                }
+            }, 1000);
+
+            autoRefreshTimer = setInterval(async () => {
+                countdown = AUTO_REFRESH_SECONDS;
+                clearInterval(countdownTimer);
+                countdownTimer = setInterval(() => {
+                    countdown--;
+                    autoRefreshCountdown.textContent = `${countdown}s`;
+                    if (countdown <= 0) clearInterval(countdownTimer);
+                }, 1000);
+                await loadPrices();
+            }, AUTO_REFRESH_SECONDS * 1000);
+        }
+
+        function stopAutoRefresh() {
+            autoRefreshEnabled = false;
+            localStorage.setItem('autoRefresh', 'false');
+            autoRefreshIcon.innerHTML = '&#9654;';
+            autoRefreshLabel.textContent = 'Auto';
+            autoRefreshBtn.classList.remove('border-purple-500', 'text-purple-300');
+            autoRefreshCountdown.classList.add('hidden');
+            clearInterval(autoRefreshTimer);
+            clearInterval(countdownTimer);
+            autoRefreshTimer = null;
+            countdownTimer = null;
+        }
+
+        autoRefreshBtn.addEventListener('click', () => {
+            if (autoRefreshEnabled) stopAutoRefresh();
+            else startAutoRefresh();
+        });
+
         // Load prices on page load
         loadPrices();
+
+        // Resume auto-refresh if it was enabled in a previous session
+        if (autoRefreshEnabled) startAutoRefresh();
     </script>
 </body>
 </html>
