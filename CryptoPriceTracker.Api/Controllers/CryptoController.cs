@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using CryptoPriceTracker.Api.Services;
 using CryptoPriceTracker.Api.Data;
+using CryptoPriceTracker.Api.Models;
 
 namespace CryptoPriceTracker.Api.Controllers
 {
@@ -62,6 +63,7 @@ namespace CryptoPriceTracker.Api.Controllers
 
                 // Assumption: We compute trend by comparing the two most recent price entries.
                 // If only one entry exists, trend is "stable" (no change).
+                // PriceHistory is included for sparkline chart rendering on the frontend.
                 var result = assets.Select(asset =>
                 {
                     var orderedHistory = asset.PriceHistory
@@ -80,19 +82,24 @@ namespace CryptoPriceTracker.Api.Controllers
                         trend = percentChange > 0 ? "up" : percentChange < 0 ? "down" : "stable";
                     }
 
-                    return new
+                    return new CryptoLatestPriceDto
                     {
-                        asset.Id,
-                        asset.Name,
-                        asset.Symbol,
-                        asset.ExternalId,
-                        asset.IconUrl,
+                        Id = asset.Id,
+                        Name = asset.Name,
+                        Symbol = asset.Symbol,
+                        ExternalId = asset.ExternalId,
+                        IconUrl = asset.IconUrl,
                         CurrentPrice = latest?.Price ?? 0,
                         Currency = latest?.Currency ?? "usd",
                         LastUpdated = latest?.Date,
                         PreviousPrice = previous?.Price,
                         PercentChange = percentChange,
-                        Trend = trend
+                        Trend = trend,
+                        PriceHistory = orderedHistory
+                            .Take(10)
+                            .OrderBy(p => p.Date)
+                            .Select(p => new PricePointDto { Date = p.Date, Price = p.Price })
+                            .ToList()
                     };
                 })
                 .OrderByDescending(a => a.CurrentPrice)
