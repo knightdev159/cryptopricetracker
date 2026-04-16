@@ -7,11 +7,11 @@ using CryptoPriceTracker.Api.Validators;
 
 namespace CryptoPriceTracker.Api.Services
 {
-    public class CryptoPriceService
+    public class CryptoPriceService : ICryptoPriceService
     {
         private readonly ApplicationDbContext _dbContext;
         private readonly HttpClient _httpClient;
-        private readonly PriceValidator _validator;
+        private readonly IPriceValidator _validator;
         private readonly ILogger<CryptoPriceService> _logger;
 
         // CoinGecko /coins/markets returns price, icon, name, symbol in a single call
@@ -20,7 +20,7 @@ namespace CryptoPriceTracker.Api.Services
         public CryptoPriceService(
             ApplicationDbContext dbContext,
             HttpClient httpClient,
-            PriceValidator validator,
+            IPriceValidator validator,
             ILogger<CryptoPriceService> logger)
         {
             _dbContext = dbContext;

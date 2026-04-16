@@ -9,12 +9,12 @@ namespace CryptoPriceTracker.Api.Controllers
     [Route("api/crypto")]
     public class CryptoController : ControllerBase
     {
-        private readonly CryptoPriceService _service;
+        private readonly ICryptoPriceService _service;
         private readonly ApplicationDbContext _db;
         private readonly ILogger<CryptoController> _logger;
 
         public CryptoController(
-            CryptoPriceService service,
+            ICryptoPriceService service,
             ApplicationDbContext db,
             ILogger<CryptoController> logger)
         {

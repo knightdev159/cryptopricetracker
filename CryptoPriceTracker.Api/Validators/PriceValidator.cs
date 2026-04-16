@@ -2,7 +2,7 @@ using CryptoPriceTracker.Api.Models;
 
 namespace CryptoPriceTracker.Api.Validators
 {
-    public class PriceValidator
+    public class PriceValidator : IPriceValidator
     {
         /// <summary>
         /// Determines whether a new price entry should be saved.

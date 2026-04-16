@@ -8,9 +8,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllersWithViews().AddNewtonsoftJson();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite("Data Source=crypto.db"));
-builder.Services.AddScoped<CryptoPriceService>();
-builder.Services.AddScoped<PriceValidator>();
-builder.Services.AddHttpClient();
+builder.Services.AddScoped<IPriceValidator, PriceValidator>();
+builder.Services.AddHttpClient<ICryptoPriceService, CryptoPriceService>();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
