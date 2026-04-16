@@ -27,16 +27,6 @@ namespace CryptoPriceTracker.Api.Services
             _httpClient = httpClient;
             _validator = validator;
             _logger = logger;
-
-            // CoinGecko free API requires User-Agent and Accept headers
-            if (!_httpClient.DefaultRequestHeaders.Contains("User-Agent"))
-            {
-                _httpClient.DefaultRequestHeaders.Add("User-Agent", "CryptoPriceTracker/1.0");
-            }
-            if (!_httpClient.DefaultRequestHeaders.Contains("Accept"))
-            {
-                _httpClient.DefaultRequestHeaders.Add("Accept", "application/json");
-            }
         }
 
         /// <summary>

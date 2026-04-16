@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Polly;
+using Polly.Extensions.Http;
 using CryptoPriceTracker.Api.Data;
 using CryptoPriceTracker.Api.Services;
 using CryptoPriceTracker.Api.Validators;
@@ -9,7 +11,30 @@ builder.Services.AddControllersWithViews().AddNewtonsoftJson();
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlite("Data Source=crypto.db"));
 builder.Services.AddScoped<IPriceValidator, PriceValidator>();
-builder.Services.AddHttpClient<ICryptoPriceService, CryptoPriceService>();
+// Polly resilience policies for CoinGecko API calls
+var retryPolicy = HttpPolicyExtensions
+    .HandleTransientHttpError()
+    .OrResult(r => r.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+    .WaitAndRetryAsync(3, attempt => TimeSpan.FromSeconds(Math.Pow(2, attempt)),
+        onRetry: (outcome, delay, attempt, _) =>
+        {
+            Console.WriteLine($"[Polly] Retry {attempt} after {delay.TotalSeconds}s — {outcome.Result?.StatusCode}");
+        });
+
+var circuitBreakerPolicy = HttpPolicyExtensions
+    .HandleTransientHttpError()
+    .OrResult(r => r.StatusCode == System.Net.HttpStatusCode.TooManyRequests)
+    .CircuitBreakerAsync(5, TimeSpan.FromSeconds(30),
+        onBreak: (_, duration) => Console.WriteLine($"[Polly] Circuit OPEN for {duration.TotalSeconds}s"),
+        onReset: () => Console.WriteLine("[Polly] Circuit CLOSED"));
+
+builder.Services.AddHttpClient<ICryptoPriceService, CryptoPriceService>(client =>
+    {
+        client.DefaultRequestHeaders.Add("User-Agent", "CryptoPriceTracker/1.0");
+        client.DefaultRequestHeaders.Add("Accept", "application/json");
+    })
+    .AddPolicyHandler(retryPolicy)
+    .AddPolicyHandler(circuitBreakerPolicy);
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
